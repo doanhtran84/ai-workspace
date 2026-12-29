@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Quản Lý Quán Nước</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- FontAwesome cho icon -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body class="bg-gray-100 font-sans antialiased">
+
+    <!-- Màn hình Đăng nhập (Mặc định hiển thị nếu chưa đăng nhập) -->
+    <div id="login-screen" class="fixed inset-0 bg-gray-900 z-50 flex items-center justify-center">
+        <div class="bg-white p-8 rounded-xl shadow-2xl w-full max-w-md">
+            <div class="text-center mb-6">
+                <i class="fa-solid fa-mug-hot text-4xl text-orange-500 mb-2"></i>
+                <h2 class="text-2xl font-bold text-gray-800">Đăng Nhập Hệ Thống</h2>
+                <p class="text-sm text-gray-500">Quản lý quán nước nhanh chóng & tiện lợi</p>
+            </div>
+            <form id="login-form" onsubmit="handleLogin(event)" class="space-y-4">
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Chọn tài khoản mẫu:</label>
+                    <select id="role-select" class="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500">
+                        <option value="owner">Chủ cửa hàng (Toàn quyền)</option>
+                        <option value="staff">Nhân viên bán hàng (Chỉ bán hàng)</option>
+                    </select>
+                </div>
+                <button type="submit" class="w-full bg-orange-500 text-white py-2 rounded-lg hover:bg-orange-600 transition font-medium">
+                    Vào Ứng Dụng
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Khung ứng dụng chính -->
+    <div id="app" class="flex h-screen overflow-hidden">
+        
+        <!-- Sidebar Điều hướng -->
+        <aside class="w-64 bg-slate-800 text-white flex flex-col justify-between hidden md:flex">
+            <div>
+                <!-- Logo / Header -->
+                <div class="p-5 flex items-center space-x-3 border-b border-slate-700">
+                    <i class="fa-solid fa-mug-hot text-2xl text-orange-400"></i>
+                    <span class="text-xl font-bold tracking-wide">Quán Nước Pro</span>
+                </div>
+                <!-- Menu Links -->
+                <nav class="p-4 space-y-2">
+                    <button onclick="switchTab('pos')" class="nav-btn w-full flex items-center space-x-3 px-4 py-3 rounded-lg hover:bg-slate-700 transition text-left" data-tab="pos">
+                        <i class="fa-solid fa-cash-register w-5"></i>
+                        <span>Bán Hàng (POS)</span>
+                    </button>
+                    <button onclick="switchTab('inventory')" class="nav-btn w-full flex items-center space-x-3 px-4 py-3 rounded-lg hover:bg-slate-700 transition text-left owner-only" data-tab="inventory">
+                        <i class="fa-solid fa-boxes-stacked w-5"></i>
+                        <span>Quản Lý Kho</span>
+                    </button>
+                    <button onclick="switchTab('loss')" class="nav-btn w-full flex items-center space-x-3 px-4 py-3 rounded-lg hover:bg-slate-700 transition text-left owner-only" data-tab="loss">
+                        <i class="fa-solid fa-triangle-exclamation w-5"></i>
+                        <span>Hao Hụt & Cảnh Báo</span>
+                    </button>
+                    <button onclick="switchTab('revenue')" class="nav-btn w-full flex items-center space-x-3 px-4 py-3 rounded-lg hover:bg-slate-700 transition text-left owner-only" data-tab="revenue">
+                        <i class="fa-solid fa-chart-pie w-5"></i>
+                        <span>Doanh Thu & Chi Phí</span>
+                    </button>
+                </nav>
+            </div>
+            <!-- User Info & Logout -->
+            <div class="p-4 border-t border-slate-700 flex items-center justify-between">
+                <div>
+                    <p id="current-user-name" class="font-medium text-sm">Chủ cửa hàng</p>
+                    <p id="current-user-role" class="text-xs text-orange-400">Quản trị viên</p>
+                </div>
+                <button onclick="handleLogout()" class="text-gray-400 hover:text-white p-2" title="Đăng xuất">
+                    <i class="fa-solid fa-right-from-bracket"></i>
+                </button>
+            </div>
+        </aside>
+
+        <!-- Main Content Area -->
+        <main class="flex-1 flex flex-col h-full overflow-y-auto">
+            
+            <!-- Top bar cho Mobile / Thông tin nhanh -->
+            <header class="bg-white shadow-sm h-16 flex items-center justify-between px-6 z-10">
+                <div class="flex items-center space-x-3">
+                    <button class="md:hidden text-gray-600 focus:outline-none" onclick="toggleMobileMenu()">
+                        <i class="fa-solid fa-bars text-xl"></i>
+                    </button>
+                    <h1 id="page-title" class="text-xl font-bold text-gray-800">Bán Hàng</h1>
+                </div>
+                <div class="flex items-center space-x-4">
+                    <span id="header-date" class="text-sm text-gray-500"></span>
+                </div>
+            </header>
+
+            <!-- Các Màn Hình Chức Năng (Tabs) -->
+            <div class="p-6 flex-1 bg-gray-50">
+                
+                <!-- 1. Màn hình Bán Hàng (POS) -->
+                <section id="tab-pos" class="tab-content h-full flex flex-col md:flex-row gap-6">
+                    <!-- Danh sách sản phẩm -->
+                    <div class="flex-1 flex flex-col">
+                        <div class="mb-4 flex gap-2">
+                            <input type="text" id="pos-search" placeholder="Tìm kiếm món nước..." class="flex-1 px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500 bg-white">
+                        </div>
+                        <div id="pos-product-grid" class="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-4 overflow-y-auto flex-1 pr-2">
+                            <!-- Render bằng JS -->
+                        </div>
+                    </div>
+                    <!-- Giỏ hàng & Thanh toán -->
+                    <div class="w-full md:w-96 bg-white rounded-xl shadow-sm p-4 flex flex-col h-full">
+                        <h2 class="text-lg font-bold text-gray-800 mb-3 pb-2 border-b">Đơn Hàng Hiện Tại</h2>
+                        <div id="cart-items" class="flex-1 overflow-y-auto space-y-3 pr-1">
+                            <!-- Render bằng JS -->
+                            <p class="text-gray-400 text-center py-8">Chưa có sản phẩm</p>
+                        </div>
+                        <div class="border-t pt-4 mt-2 space-y-2">
+                            <div class="flex justify-between text-gray-600">
+                                <span>Tổng cộng:</span>
+                                <span id="cart-total" class="font-bold text-gray-800">0 đ</span>
+                            </div>
+                            <button onclick="checkout()" class="w-full bg-orange-500 text-white py-3 rounded-lg hover:bg-orange-600 transition font-bold shadow-md">
+                                Thanh Toán & In Hóa Đơn
+                            </button>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- 2. Màn hình Quản Lý Kho -->
+                <section id="tab-inventory" class="tab-content hidden h-full flex flex-col">
+                    <div class="flex justify-between items-center mb-4">
+                        <h2 class="text-lg font-bold text-gray-800">Danh Sách Hàng Hóa & Nguyên Liệu</h2>
+                        <button onclick="openAddProductModal()" class="bg-orange-500 text-white px-4 py-2 rounded-lg hover:bg-orange-600 transition text-sm font-medium">
+                            <i class="fa-solid fa-plus mr-2"></i>Thêm Món/Nguyên Liệu
+                        </button>
+                    </div>
+                    <div class="bg-white rounded-xl shadow-sm overflow-hidden flex-1 flex flex-col">
+                        <div class="overflow-x-auto flex-1">
+                            <table class="w-full text-left border-collapse">
+                                <thead class="bg-gray-50 text-gray-600 uppercase text-xs">
+                                    <tr>
+                                        <th class="p-4">Tên hàng hóa</th>
+                                        <th class="p-4">Danh mục</th>
+                                        <th class="p-4">Tồn kho</th>
+                                        <th class="p-4">Đơn vị</th>
+                                        <th class="p-4">Hạn sử dụng</th>
+                                        <th class="p-4">Trạng thái</th>
+                                        <th class="p-4 text-center">Hành động</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="inventory-table-body" class="divide-y divide-gray-100 text-sm">
+                                    <!-- Render bằng JS -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- 3. Màn hình Hao Hụt & Cảnh Báo -->
+                <section id="tab-loss" class="tab-content hidden h-full flex flex-col">
+                    <div class="flex justify-between items-center mb-4">
+                        <h2 class="text-lg font-bold text-gray-800">Ghi Nhận Hao Hụt & Kiểm Tra Cảnh Báo</h2>
+                        <button onclick="openAddLossModal()" class="bg-red-500 text-white px-4 py-2 rounded-lg hover:bg-red-600 transition text-sm font-medium">
+                            <i class="fa-solid fa-triangle-exclamation mr-2"></i>Báo Cáo Hao Hụt
+                        </button>
+                    </div>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6 flex-1 overflow-y-auto">
+                        <!-- Cảnh báo hết hàng / Hạn sử dụng -->
+                        <div class="bg-white rounded-xl shadow-sm p-4 flex flex-col">
+                            <h3 class="font-bold text-gray-700 mb-3 flex items-center">
+                                <i class="fa-solid fa-bell text-yellow-500 mr-2"></i> Cảnh Báo Tồn Kho & Hạn Sử Dụng
+                            </h3>
+                            <div id="alert-list" class="space-y-3 overflow-y-auto flex-1">
+                                <!-- Render bằng JS -->
+                            </div>
+                        </div>
+                        <!-- Lịch sử hao hụt thủ công -->
+                        <div class="bg-white rounded-xl shadow-sm p-4 flex flex-col">
+                            <h3 class="font-bold text-gray-700 mb-3 flex items-center">
+                                <i class="fa-solid fa-clipboard-list text-red-500 mr-2"></i> Lịch Sử Hao Hụt (Nhập Thủ Công)
+                            </h3>
+                            <div id="loss-list" class="space-y-3 overflow-y-auto flex-1">
+                                <!-- Render bằng JS -->
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- 4. Màn hình Doanh Thu & Chi Phí -->
+                <section id="tab-revenue" class="tab-content hidden h-full flex flex-col">
+                    <h2 class="text-lg font-bold text-gray-800 mb-4">Báo Cáo Tài Chính</h2>
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+                        <div class="bg-white p-4 rounded-xl shadow-sm border-l-4 border-green-500">
+                            <p class="text-sm text-gray-500">Tổng Doanh Thu</p>
+                            <h3 id="stat-revenue" class="text-2xl font-bold text-gray-800 mt-1">0 đ</h3>
+                        </div>
+                        <div class="bg-white p-4 rounded-xl shadow-sm border-l-4 border-red-500">
+                            <p class="text-sm text-gray-500">Tổng Chi Phí & Hao Hụt</p>
+                            <h3 id="stat-expense" class="text-2xl font-bold text-gray-800 mt-1">0 đ</h3>
+                        </div>
+                        <div class="bg-white p-4 rounded-xl shadow-sm border-l-4 border-blue-500">
+                            <p class="text-sm text-gray-500">Lợi Nhuận Ước Tính</p>
+                            <h3 id="stat-profit" class="text-2xl font-bold text-gray-800 mt-1">0 đ</h3>
+                        </div>
+                    </div>
+                    <div class="bg-white rounded-xl shadow-sm p-4 flex-1 flex flex-col">
+                        <h3 class="font-bold text-gray-700 mb-3">Lịch Sử Giao Dịch Bán Hàng</h3>
+                        <div class="overflow-x-auto flex-1">
+                            <table class="w-full text-left border-collapse">
+                                <thead class="bg-gray-50 text-gray-600 uppercase text-xs">
+                                    <tr>
+                                        <th class="p-3">Mã đơn</th>
+                                        <th class="p-3">Thời gian</th>
+                                        <th class="p-3">Sản phẩm</th>
+                                        <th class="p-3">Tổng tiền</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="transaction-table-body" class="divide-y divide-gray-100 text-sm">
+                                    <!-- Render bằng JS -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </section>
+
+            </div>
+        </main>
+    </div>
+
+    <!-- Modal Hóa đơn in nhiệt (Ẩn khi không in) -->
+    <div id="print-modal" class="fixed inset-0 bg-black/50 z-50 hidden flex items-center justify-center">
+        <div class="bg-white p-6 rounded-lg w-80 shadow-2xl font-mono text-sm">
+            <div class="text-center border-b pb-3 mb-3">
+                <h3 class="font-bold text-base">QUÁN NƯỚC PRO</h3>
+                <p class="text-xs text-gray-500">123 Đường ABC, Q.1, TP.HCM</p>
+                <p class="font-bold mt-2">HÓA ĐƠN THANH TOÁN</p>
+                <p id="print-time" class="text-xs text-gray-500"></p>
+            </div>
+            <div id="print-items" class="space-y-1 border-b pb-3 mb-3 text-xs">
+                <!-- Items -->
+            </div>
+            <div class="flex justify-between font-bold mb-4">
+                <span>TỔNG TIỀN:</span>
+                <span id="print-total">0 đ</span>
+            </div>
+            <div class="text-center text-xs text-gray-500 mb-4">
+                <p>Cảm ơn quý khách & Hẹn gặp lại!</p>
+            </div>
+            <div class="flex gap-2">
+                <button onclick="closePrintModal()" class="flex-1 bg-gray-200 py-2 rounded text-gray-800 font-sans">Đóng</button>
+                <button onclick="window.print()" class="flex-1 bg-orange-500 text-white py-2 rounded font-sans">In Ngay</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Các file JS logic -->
+    <script src="inventory.js"></script>
+    <script src="pos.js"></script>
+    <script src="app.js"></script>
+</body>
+</html>
